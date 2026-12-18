@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
-*/
+ */
 
 #include <gtest/gtest.h>
 
@@ -26,17 +26,14 @@
 using namespace gz;
 using namespace rendering;
 
-class TransformControllerTest : public CommonRenderingTest 
-{
-};
+class TransformControllerTest : public CommonRenderingTest {};
 
 /////////////////////////////////////////////////
-TEST_F(TransformControllerTest, TransformControl)
-{
+TEST_F(TransformControllerTest, TransformControl) {
   ScenePtr scene = engine->CreateScene("scene");
   EXPECT_NE(scene, nullptr);
 
-  CameraPtr camera =  scene->CreateCamera("camera");
+  CameraPtr camera = scene->CreateCamera("camera");
   EXPECT_NE(camera, nullptr);
 
   TransformController transformControl;
@@ -75,9 +72,15 @@ TEST_F(TransformControllerTest, TransformControl)
   transformControl.SetActiveAxis(math::Vector3d::UnitZ);
   EXPECT_EQ(math::Vector3d::UnitZ, transformControl.ActiveAxis());
 
-  // test setting transform mode
+  // test setting hovered axis
+  EXPECT_EQ(math::Vector3d::Zero, transformControl.HoveredAxis());
+  transformControl.SetHoveredAxis(math::Vector3d::UnitX);
+  EXPECT_EQ(math::Vector3d::UnitX, transformControl.HoveredAxis());
+
+  // test setting transform mode clears hovered axis
   transformControl.SetTransformMode(TransformMode::TM_ROTATION);
   EXPECT_EQ(TransformMode::TM_ROTATION, transformControl.Mode());
+  EXPECT_EQ(math::Vector3d::Zero, transformControl.HoveredAxis());
 
   // verify active state
   transformControl.Start();
@@ -87,31 +90,30 @@ TEST_F(TransformControllerTest, TransformControl)
 
   // test axis conversion
   EXPECT_EQ(math::Vector3d::UnitX,
-      transformControl.ToAxis(TransformAxis::TA_TRANSLATION_X));
+            transformControl.ToAxis(TransformAxis::TA_TRANSLATION_X));
   EXPECT_EQ(math::Vector3d::UnitY,
-      transformControl.ToAxis(TransformAxis::TA_TRANSLATION_Y));
+            transformControl.ToAxis(TransformAxis::TA_TRANSLATION_Y));
   EXPECT_EQ(math::Vector3d::UnitZ,
-      transformControl.ToAxis(TransformAxis::TA_TRANSLATION_Z));
+            transformControl.ToAxis(TransformAxis::TA_TRANSLATION_Z));
   EXPECT_EQ(math::Vector3d::UnitX,
-      transformControl.ToAxis(TransformAxis::TA_ROTATION_X));
+            transformControl.ToAxis(TransformAxis::TA_ROTATION_X));
   EXPECT_EQ(math::Vector3d::UnitY,
-      transformControl.ToAxis(TransformAxis::TA_ROTATION_Y));
+            transformControl.ToAxis(TransformAxis::TA_ROTATION_Y));
   EXPECT_EQ(math::Vector3d::UnitZ,
-      transformControl.ToAxis(TransformAxis::TA_ROTATION_Z));
+            transformControl.ToAxis(TransformAxis::TA_ROTATION_Z));
   EXPECT_EQ(math::Vector3d::UnitX,
-      transformControl.ToAxis(TransformAxis::TA_SCALE_X));
+            transformControl.ToAxis(TransformAxis::TA_SCALE_X));
   EXPECT_EQ(math::Vector3d::UnitY,
-      transformControl.ToAxis(TransformAxis::TA_SCALE_Y));
+            transformControl.ToAxis(TransformAxis::TA_SCALE_Y));
   EXPECT_EQ(math::Vector3d::UnitZ,
-      transformControl.ToAxis(TransformAxis::TA_SCALE_Z));
+            transformControl.ToAxis(TransformAxis::TA_SCALE_Z));
 
   // Clean up
   engine->DestroyScene(scene);
 }
 
 /////////////////////////////////////////////////
-TEST_F(TransformControllerTest, GizmoScaleUsesCameraDepth)
-{
+TEST_F(TransformControllerTest, GizmoScaleUsesCameraDepth) {
   ScenePtr scene = engine->CreateScene("gizmo_scale");
   ASSERT_NE(nullptr, scene);
   CameraPtr camera = scene->CreateCamera("camera");
@@ -149,12 +151,11 @@ TEST_F(TransformControllerTest, GizmoScaleUsesCameraDepth)
 }
 
 /////////////////////////////////////////////////
-TEST_F(TransformControllerTest, WorldSpace)
-{
+TEST_F(TransformControllerTest, WorldSpace) {
   ScenePtr scene = engine->CreateScene("scene");
   ASSERT_NE(nullptr, scene);
 
-  CameraPtr camera =  scene->CreateCamera("camera");
+  CameraPtr camera = scene->CreateCamera("camera");
   ASSERT_NE(nullptr, camera);
 
   camera->SetImageWidth(320);
@@ -204,12 +205,11 @@ TEST_F(TransformControllerTest, WorldSpace)
 }
 
 /////////////////////////////////////////////////
-TEST_F(TransformControllerTest, LocalSpace)
-{
+TEST_F(TransformControllerTest, LocalSpace) {
   ScenePtr scene = engine->CreateScene("scene");
   ASSERT_NE(nullptr, scene);
 
-  CameraPtr camera =  scene->CreateCamera("camera");
+  CameraPtr camera = scene->CreateCamera("camera");
   ASSERT_NE(nullptr, camera);
 
   camera->SetImageWidth(320);
@@ -247,7 +247,7 @@ TEST_F(TransformControllerTest, LocalSpace)
   transformControl.Rotate(math::Quaterniond(GZ_PI, 0, 0));
   EXPECT_EQ(visual->WorldPosition(), math::Vector3d(0, -2, 0));
   EXPECT_EQ(visual->WorldRotation(),
-      math::Quaterniond(GZ_PI, 0, 0) * initialRot);
+            math::Quaterniond(GZ_PI, 0, 0) * initialRot);
   EXPECT_EQ(visual->WorldScale(), math::Vector3d::One);
 
   // test scaling in local space
@@ -257,7 +257,7 @@ TEST_F(TransformControllerTest, LocalSpace)
   transformControl.Scale(math::Vector3d(1.0, 0.3, 1.0));
   EXPECT_EQ(visual->WorldPosition(), math::Vector3d(0, -2, 0));
   EXPECT_EQ(visual->WorldRotation(),
-      math::Quaterniond(GZ_PI, 0, 0) * initialRot);
+            math::Quaterniond(GZ_PI, 0, 0) * initialRot);
   EXPECT_EQ(visual->WorldScale(), math::Vector3d(1.0, 0.3, 1.0));
 
   // Clean up
@@ -265,12 +265,11 @@ TEST_F(TransformControllerTest, LocalSpace)
 }
 
 /////////////////////////////////////////////////
-TEST_F(TransformControllerTest, Control2d)
-{
+TEST_F(TransformControllerTest, Control2d) {
   ScenePtr scene = engine->CreateScene("scene");
   ASSERT_NE(nullptr, scene);
 
-  CameraPtr camera =  scene->CreateCamera("camera");
+  CameraPtr camera = scene->CreateCamera("camera");
   ASSERT_NE(nullptr, camera);
   camera->SetWorldPosition(-5, 0, 0);
   EXPECT_EQ(math::Vector3d(-5, 0, 0), camera->WorldPosition());
