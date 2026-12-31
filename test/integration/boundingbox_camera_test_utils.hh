@@ -131,8 +131,8 @@ struct CameraModel
   }
 };
 
-/// \brief Gazebo camera frame (X forward, Y left, Z up) to the optical frame
-/// the camera reports 3D boxes in (X right, Y up, Z backwards).
+/// \brief Gazebo camera frame (X forward, Y left, Z up) to the Ogre/OpenGL
+/// view frame (X right, Y up, Z backwards) used by Projection().
 inline math::Vector3d ToOptical(const math::Vector3d &_p)
 {
   return {-_p.Y(), _p.Z(), -_p.X()};

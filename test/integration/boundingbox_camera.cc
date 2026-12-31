@@ -350,13 +350,14 @@ TEST_F(BoundingBoxCameraTest, Oriented3dBoxes)
   // accepted error with +/- in pixels in comparing the box coordinates
   double marginError = 0.1;
 
-  EXPECT_NEAR(box.Center().X(), 0, marginError);
+  EXPECT_NEAR(box.Center().X(), 3, marginError);
   EXPECT_NEAR(box.Center().Y(), 0, marginError);
-  EXPECT_NEAR(box.Center().Z(), -3, marginError);
+  EXPECT_NEAR(box.Center().Z(), 0, marginError);
 
-  EXPECT_NEAR(box.Orientation().Roll(), 1.6708, marginError);
-  EXPECT_NEAR(box.Orientation().Pitch(), 0.870796, marginError);
-  EXPECT_NEAR(box.Orientation().Yaw(), -3.14159, marginError);
+  // angles as per Build3dBoxScene
+  EXPECT_NEAR(box.Orientation().Roll(), 0.1, marginError);
+  EXPECT_NEAR(box.Orientation().Pitch(), 0.0, marginError);
+  EXPECT_NEAR(box.Orientation().Yaw(), 0.7, marginError);
 
   EXPECT_EQ(box.Label(), 1u);
   g_mutex.unlock();

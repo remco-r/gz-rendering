@@ -9,6 +9,15 @@ release will remove the deprecated code.
 
 ### Modifications
 
+* `Ogre2BoundingBoxCamera` now reports 3D bounding boxes (`BBT_BOX3D`) in the
+  Gazebo camera sensor frame (`+X` forward, `+Y` left, `+Z` up) instead of the
+  Ogre/OpenGL camera view frame (`+X` right, `+Y` up, `-Z` forward), matching
+  `DepthCamera` point clouds and other Gazebo sensors. `DrawBoundingBox`
+  likewise expects 3D bounding boxes in the Gazebo camera sensor frame.
+  In 10.x, a 3D box center `(x, y, z)` in Ogre view coordinates maps to
+  `(-z, -x, y)` in the sensor frame, and orientation is left-multiplied by
+  the quaternion `(w=0.5, x=0.5, y=-0.5, z=-0.5)`.
+
 * `OgreVisual::SetVisible` and `Ogre2Visual::SetVisible` no longer let Ogre
   cascade the visibility to child visuals. They call `SetVisible` on each
   child visual instead, so overrides such as `BaseArrowVisual::SetVisible`

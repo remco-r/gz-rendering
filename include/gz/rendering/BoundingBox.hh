@@ -64,13 +64,16 @@ inline namespace GZ_RENDERING_VERSION_NAMESPACE {
 
     /// \brief Get the center of the bounding box.
     /// \return The center of the bounding box, in (x,y,z) representation.
-    /// If this is a 2D bounding box, the z component should be ignored.
+    /// For 3D bounding boxes, this is expressed in the Gazebo camera sensor
+    /// frame (+X forward, +Y left, +Z up). If this is a 2D bounding box, the
+    /// z component should be ignored.
     public: const math::Vector3d &Center() const;
 
     /// \brief Set the center of the bounding box.
     /// \param[in] _center The center of the bounding box, in (x,y,z)
-    /// representation. If this is a 2D bounding box, the z component should be
-    /// ignored.
+    /// representation. For 3D bounding boxes, this is expressed in the Gazebo
+    /// camera sensor frame (+X forward, +Y left, +Z up). If this is a 2D
+    /// bounding box, the z component should be ignored.
     public: void SetCenter(const math::Vector3d &_center);
 
     /// \brief Get the size of the bounding box.
@@ -84,12 +87,13 @@ inline namespace GZ_RENDERING_VERSION_NAMESPACE {
     public: void SetSize(const math::Vector3d &_size);
 
     /// \brief Get the orientation of the bounding box.
-    /// \return The orientation of the bounding box, in camera coordinates.
+    /// \return The orientation of the bounding box, in the Gazebo camera
+    /// sensor frame (+X forward, +Y left, +Z up).
     public: const math::Quaterniond &Orientation() const;
 
     /// \brief Set the orientation of the bounding box.
-    /// \param[in] _orientation The orientation of the bounding box, in camera
-    /// coordinates.
+    /// \param[in] _orientation The orientation of the bounding box, in the
+    /// Gazebo camera sensor frame (+X forward, +Y left, +Z up).
     public: void SetOrientation(const math::Quaterniond &_orientation);
 
     /// \brief Get the vertices of the 3D bounding box representation.

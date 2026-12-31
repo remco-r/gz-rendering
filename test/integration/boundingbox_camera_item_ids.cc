@@ -78,9 +78,9 @@ TEST_F(BoundingBoxCameraAccuracyTest, ItemIdsAbove16Bits)
       const math::Pose3d &pose = poses[label - 1];
       if (type == BoundingBoxType::BBT_BOX3D)
       {
-        EXPECT_NEAR(ToOptical(pose.Pos()).X(), b[0].Center().X(), 1e-3);
-        EXPECT_NEAR(ToOptical(pose.Pos()).Y(), b[0].Center().Y(), 1e-3);
-        EXPECT_NEAR(ToOptical(pose.Pos()).Z(), b[0].Center().Z(), 1e-3);
+        EXPECT_NEAR(pose.Pos().X(), b[0].Center().X(), 1e-3);
+        EXPECT_NEAR(pose.Pos().Y(), b[0].Center().Y(), 1e-3);
+        EXPECT_NEAR(pose.Pos().Z(), b[0].Center().Z(), 1e-3);
       }
       else
       {

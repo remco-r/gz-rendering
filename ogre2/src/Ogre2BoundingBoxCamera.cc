@@ -78,6 +78,17 @@
 using namespace gz;
 using namespace rendering;
 
+namespace
+{
+  /// \brief Rotation from Ogre camera view frame (+X right, +Y up, -Z forward)
+  /// to Gazebo camera sensor frame (+X forward, +Y left, +Z up).
+  const Ogre::Matrix4 kSensorFromOgreView(
+      0, 0, -1, 0,
+     -1, 0,  0, 0,
+      0, 1,  0, 0,
+      0, 0,  0, 1);
+}
+
 class gz::rendering::Ogre2BoundingBoxCameraPrivate
 {
   /// \brief Merge 2D boxes. Used in multi-links model.
@@ -86,8 +97,9 @@ class gz::rendering::Ogre2BoundingBoxCameraPrivate
   public: BoundingBox MergeBoxes2D(
     const std::vector<const BoundingBox *> &_boxes) const;
 
-  /// \brief Get the 3d vertices (in camera coord.) of items that
-  /// belong to the same model (only used in multi-links models)
+  /// \brief Get the 3d vertices (in Gazebo camera sensor coord.: +X forward,
+  /// +Y left, +Z up) of items that belong to the same model (only used in
+  /// multi-links models)
   /// \param[in] _items The items
   /// \param[out] _vertices vector of 3d vertices of the items
   public: void MeshVertices(const std::vector<Ogre::Item *> &_items,
@@ -1342,23 +1354,24 @@ void Ogre2BoundingBoxCameraPrivate::MeshVertices(
     std::vector<math::Vector3d> &_vertices)
 {
   GZ_PROFILE("Ogre2BoundingBoxCameraPrivate::MeshVertices");
-  const Ogre::Matrix4 viewMatrix = this->ogreCamera->getViewMatrix();
+  const Ogre::Matrix4 worldToSensor =
+      kSensorFromOgreView * this->ogreCamera->getViewMatrix();
 
   for (Ogre::Item *item : _items)
   {
     Ogre::Node *node = item->getParentNode();
 
-    // item to camera view coordinates
+    // item to Gazebo camera sensor coordinates
     Ogre::Matrix4 world;
     world.makeTransform(node->_getDerivedPosition(),
         node->_getDerivedScale(), node->_getDerivedOrientation());
-    const Ogre::Matrix4 toView = viewMatrix * world;
+    const Ogre::Matrix4 toSensor = worldToSensor * world;
 
     const auto &points =
         this->LocalMeshPoints(item->getMesh().get()).points;
     _vertices.reserve(_vertices.size() + points.size());
     for (const Ogre::Vector3 &p : points)
-      _vertices.push_back(Ogre2Conversions::Convert(toView * p));
+      _vertices.push_back(Ogre2Conversions::Convert(toSensor * p));
   }
 }
 
@@ -1565,15 +1578,16 @@ BoundingBox Ogre2BoundingBoxCameraPrivate::MergeBoxes2D(
 void Ogre2BoundingBoxCamera::BoundingBoxes3D()
 {
   GZ_PROFILE("Ogre2BoundingBoxCamera::BoundingBoxes3D");
-  auto viewMatrix = this->dataPtr->ogreCamera->getViewMatrix();
+  const Ogre::Matrix4 worldToSensor =
+      kSensorFromOgreView * this->dataPtr->ogreCamera->getViewMatrix();
 
   // used to filter the hidden boxes
   this->MarkVisibleBoxes();
 
-  // Compute the rotation of the boxes from their world rotation & the view
-  // matrix
+  // Compute the rotation of the boxes from their world rotation & the
+  // world-to-sensor transform (Gazebo camera frame: +X fwd, +Y left, +Z up)
   const auto worldCameraRotation = Ogre2Conversions::Convert(
-    viewMatrix.extractQuaternion());
+    worldToSensor.extractQuaternion());
 
   const auto &entries = this->dataPtr->materialSwitcher->Entries();
   for (uint32_t index : this->dataPtr->visibleIndices)
@@ -1594,11 +1608,11 @@ void Ogre2BoundingBoxCamera::BoundingBoxes3D()
     // Position in world coord
     Ogre::Vector3 position = item->getWorldAabb().mCenter;
 
-    // Position in camera coord
-    Ogre::Vector3 viewPosition = viewMatrix * position;
+    // Position in Gazebo camera sensor coord
+    Ogre::Vector3 sensorPosition = worldToSensor * position;
 
     // Convert to gz::math
-    box.SetCenter(Ogre2Conversions::Convert(viewPosition));
+    box.SetCenter(Ogre2Conversions::Convert(sensorPosition));
     box.SetSize(Ogre2Conversions::Convert(size));
 
     // Body to camera rotation = body_world * world_camera
@@ -2052,21 +2066,24 @@ void Ogre2BoundingBoxCamera::DrawBoundingBox(unsigned char *_data,
   // 3D box
   if (this->Type() == BoundingBoxType::BBT_BOX3D)
   {
-    // Get the 3D vertices of the box in 3D camera coord.
+    // Get the 3D vertices of the box in Gazebo camera sensor coord.
     auto vertices = _box.Vertices3D();
 
-    // Project the 3D vertices in 3D camera coord to 2D vertices in clip coord
+    // Project the 3D vertices to 2D vertices in clip coord
     auto projMatrix = this->dataPtr->ogreCamera->getProjectionMatrix();
     std::vector<math::Vector2d> vertices2d;
     for (auto &vertex : vertices)
     {
-      // Skip boxes which has any vertex behind the camera (has positive z)
-      if (vertex.Z() > 0)
+      // Skip boxes which have any vertex behind the camera (negative x in
+      // Gazebo camera sensor frame)
+      if (vertex.X() < 0)
         return;
 
-      // Convert to homogeneous coord.
+      // Convert from Gazebo camera sensor frame (+X forward, +Y left, +Z up)
+      // to Ogre camera view frame (+X right, +Y up, -Z forward) in homogeneous
+      // coord.
       auto homoVertex =
-        Ogre::Vector4(vertex.X(), vertex.Y(), vertex.Z(), 1);
+        Ogre::Vector4(-vertex.Y(), vertex.Z(), -vertex.X(), 1);
 
       auto projVertex = projMatrix * homoVertex;
       projVertex.x /= projVertex.w;

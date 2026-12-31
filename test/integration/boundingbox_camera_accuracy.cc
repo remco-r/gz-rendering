@@ -21,9 +21,8 @@
 // the 8 corners of each box are transformed into the camera optical frame,
 // clipped against the near plane, projected with a pinhole / OpenGL-style
 // projection matrix built here from the camera parameters, and clamped to the
-// image. Expected 3D boxes are the box corners expressed in the camera optical
-// frame (X right, Y up, Z backwards), which is the frame the camera currently
-// reports 3D boxes in.
+// image. Expected 3D boxes are the box corners expressed in the Gazebo camera
+// sensor frame (X forward, Y left, Z up).
 //
 // 2D box convention assumed by these tests: a box covers the continuous pixel
 // range [center - size/2, center + size/2], with pixel i spanning [i, i+1).
@@ -577,7 +576,7 @@ TEST_F(BoundingBoxCameraAccuracyTest, MultiLinkModel2D)
 
 //////////////////////////////////////////////////
 // 3D box of a single rotated, scaled box: its 8 vertices must be the box's
-// corners expressed in the camera optical frame.
+// corners expressed in the Gazebo camera sensor frame.
 TEST_F(BoundingBoxCameraAccuracyTest, Box3DMatchesPose)
 {
   CHECK_SUPPORTED_ENGINE("ogre2");
@@ -593,22 +592,44 @@ TEST_F(BoundingBoxCameraAccuracyTest, Box3DMatchesPose)
   const math::Vector3d size(1, 2, 0.5);
   AddBox(scene, scene->RootVisual(), pose, size, 1);
 
-  auto result = this->Render(camera);
-  ASSERT_EQ(1u, result.size());
-  EXPECT_EQ(1u, result[0].Label());
-  EXPECT_NEAR(ToOptical(pose.Pos()).X(), result[0].Center().X(), 1e-3);
-  EXPECT_NEAR(ToOptical(pose.Pos()).Y(), result[0].Center().Y(), 1e-3);
-  EXPECT_NEAR(ToOptical(pose.Pos()).Z(), result[0].Center().Z(), 1e-3);
-
-  const auto &vertices = result[0].Vertices3D();
-  ASSERT_EQ(8u, vertices.size());
-  for (const auto &corner : BoxCorners(pose, size))
+  // Test both identity and a translated/rotated camera pose so wrong transform
+  // multiplication order or rotated-translation signs are caught.
+  for (const math::Pose3d &cameraPose : {math::Pose3d::Zero,
+      math::Pose3d(0.5, -0.4, 0.2, 0.1, -0.1, 0.2)})
   {
-    const math::Vector3d expected = ToOptical(corner);
-    double best = std::numeric_limits<double>::max();
-    for (const auto &v : vertices)
-      best = std::min(best, v.Distance(expected));
-    EXPECT_LT(best, 1e-3) << "no vertex at " << expected;
+    camera->SetLocalPose(cameraPose);
+    const math::Pose3d relPose = cameraPose.Inverse() * pose;
+    auto result = this->Render(camera);
+    ASSERT_EQ(1u, result.size());
+    EXPECT_EQ(1u, result[0].Label());
+    EXPECT_NEAR(relPose.Pos().X(), result[0].Center().X(), 1e-3);
+    EXPECT_NEAR(relPose.Pos().Y(), result[0].Center().Y(), 1e-3);
+    EXPECT_NEAR(relPose.Pos().Z(), result[0].Center().Z(), 1e-3);
+
+    // Match all 8 corners regardless of vertex ordering; since the box is
+    // non-cubic and rotated, this checks center, size, and orientation.
+    const auto &vertices = result[0].Vertices3D();
+    ASSERT_EQ(8u, vertices.size());
+    for (const auto &corner : BoxCorners(relPose, size))
+    {
+      double best = std::numeric_limits<double>::max();
+      for (const auto &v : vertices)
+        best = std::min(best, v.Distance(corner));
+      EXPECT_LT(best, 1e-3) << "no vertex at " << corner;
+    }
+
+    // Smoke check that DrawBoundingBox converts the Gazebo-frame 3D box back
+    // to Ogre view space and projects it into the image instead of culling it
+    // behind the camera or drawing it off-screen.
+    std::vector<unsigned char> img(model.width * model.height * 3, 0);
+    camera->DrawBoundingBox(img.data(), math::Color::Green, result[0]);
+    size_t greenPixels = 0;
+    for (size_t i = 0; i < img.size(); i += 3)
+    {
+      if (img[i] == 0 && img[i + 1] == 255 && img[i + 2] == 0)
+        ++greenPixels;
+    }
+    EXPECT_GT(greenPixels, 0u);
   }
 
   engine->DestroyScene(scene);
@@ -651,8 +672,7 @@ TEST_F(BoundingBoxCameraAccuracyTest, MultiLinkModel3DContainsAllLinks)
   for (const auto &corner : corners)
   {
     const math::Vector3d local =
-        box.Orientation().RotateVectorReverse(ToOptical(corner) -
-        box.Center());
+        box.Orientation().RotateVectorReverse(corner - box.Center());
     EXPECT_LE(std::abs(local.X()), box.Size().X() * 0.5 + eps) << corner;
     EXPECT_LE(std::abs(local.Y()), box.Size().Y() * 0.5 + eps) << corner;
     EXPECT_LE(std::abs(local.Z()), box.Size().Z() * 0.5 + eps) << corner;
@@ -696,8 +716,7 @@ TEST_F(BoundingBoxCameraAccuracyTest,
   for (const auto &corner : BoxCorners(robotPose * link2, size))
   {
     const math::Vector3d local =
-        box.Orientation().RotateVectorReverse(ToOptical(corner) -
-        box.Center());
+        box.Orientation().RotateVectorReverse(corner - box.Center());
     EXPECT_LE(std::abs(local.X()), box.Size().X() * 0.5 + 1e-2) << corner;
     EXPECT_LE(std::abs(local.Y()), box.Size().Y() * 0.5 + 1e-2) << corner;
     EXPECT_LE(std::abs(local.Z()), box.Size().Z() * 0.5 + 1e-2) << corner;
@@ -827,9 +846,9 @@ TEST_F(BoundingBoxCameraAccuracyTest, MovingAndRemovedObject)
       ASSERT_EQ(1u, result.size());
       if (type == BoundingBoxType::BBT_BOX3D)
       {
-        EXPECT_NEAR(ToOptical(pose.Pos()).X(), result[0].Center().X(), 1e-3);
-        EXPECT_NEAR(ToOptical(pose.Pos()).Y(), result[0].Center().Y(), 1e-3);
-        EXPECT_NEAR(ToOptical(pose.Pos()).Z(), result[0].Center().Z(), 1e-3);
+        EXPECT_NEAR(pose.Pos().X(), result[0].Center().X(), 1e-3);
+        EXPECT_NEAR(pose.Pos().Y(), result[0].Center().Y(), 1e-3);
+        EXPECT_NEAR(pose.Pos().Z(), result[0].Center().Z(), 1e-3);
       }
       else
       {
